@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PCTToken Presale</title>
+<script src="https://cdn.ethers.io/lib/ethers-6.7.2.min.js" type="application/javascript"></script>
+<style>
+  body { font-family: Arial, sans-serif; background: #f4f4f4; padding: 20px; }
+  h1 { color: #222; }
+  .card { background: #fff; padding: 20px; margin-bottom: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+  label { display: block; margin-bottom: 5px; }
+  input { width: 100%; padding: 10px; margin-bottom: 10px; border-radius: 5px; border: 1px solid #ccc; }
+  button { padding: 10px 20px; border: none; border-radius: 5px; background: #007bff; color: #fff; cursor: pointer; }
+  button:hover { background: #0056b3; }
+  pre { background: #eee; padding: 10px; border-radius: 5px; max-height: 200px; overflow: auto; }
+</style>
+</head>
+<body>
+
+<h1>PCTToken Presale</h1>
+
+<div class="card">
+  <h2>Buy with ETH</h2>
+  <label>Amount in ETH:</label>
+  <input type="text" id="ethAmount" placeholder="0.1">
+  <button onclick="buyETH()">Buy ETH</button>
+</div>
+
+<div class="card">
+  <h2>Buy with USDT</h2>
+  <label>Amount in USDT:</label>
+  <input type="text" id="usdtAmount" placeholder="100">
+  <button onclick="buyUSDT()">Buy USDT</button>
+</div>
+
+<div class="card">
+  <h2>Claim Tokens</h2>
+  <button onclick="claim()">Claim</button>
+  <button onclick="claimVested()">Claim Vested</button>
+</div>
+
+<div class="card">
+  <h2>Check Your Tokens</h2>
+  <label>Wallet Address:</label>
+  <input type="text" id="checkAddress" placeholder="0xYourAddress">
+  <button onclick="checkTokens()">Check</button>
+</div>
+
+<pre id="log">Log output here...</pre>
+
+<script>
+const presaleAddress = "0x1543e8C66272b303a29b85f78D93FaF07A891ea5";
+const usdtAddress = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
+
+const presaleAbi = [
+  "function buyWithETH() payable",
+  "function buyWithToken(address token, uint256 paymentAmount)",
+  "function claim()",
+  "function claimVested()",
+  "function tokensPurchased(address) view returns (uint256)",
+  "function tokensClaimed(address) view returns (uint256)"
+];
+
+const erc20Abi = ["function approve(address spender, uint256 amount) public returns (bool)"];
+
+let provider, signer, presaleContract, usdtContract;
+
+async function init() {
+  if (!window.ethereum) return log("Please install MetaMask!");
+  provider = new ethers.BrowserProvider(window.ethereum);
+  await provider.send("eth_requestAccounts", []);
+  signer = await provider.getSigner();
+  presaleContract = new ethers.Contract(presaleAddress, presaleAbi, signer);
+  usdtContract = new ethers.Contract(usdtAddress, erc20Abi, signer);
+  log("Wallet connected");
+}
+
+async function buyETH() {
+  try {
+    const amount = document.getElementById("ethAmount").value;
+    const tx = await presaleContract.buyWithETH({ value: ethers.parseEther(amount) });
+    await tx.wait();
+    log(`Bought with ETH: ${tx.hash}`);
+  } catch (err) { log(err); }
+}
+
+async function buyUSDT() {
+  try {
+    const amount = document.getElementById("usdtAmount").value;
+    const parsedAmount = ethers.parseUnits(amount, 6); // USDT uses 6 decimals
+    await usdtContract.approve(presaleAddress, parsedAmount);
+    const tx = await presaleContract.buyWithToken(usdtAddress, parsedAmount);
+    await tx.wait();
+    log(`Bought with USDT: ${tx.hash}`);
+  } catch (err) { log(err); }
+}
+
+async function claim() {
+  try {
+    const tx = await presaleContract.claim();
+    await tx.wait();
+    log("Claimed tokens successfully");
+  } catch (err) { log(err); }
+}
+
+async function claimVested() {
+  try {
+    const tx = await presaleContract.claimVested();
+    await tx.wait();
+    log("Claimed vested tokens successfully");
+  } catch (err) { log(err); }
+}
+
+async function checkTokens() {
+  try {
+    const addr = document.getElementById("checkAddress").value;
+    const purchased = await presaleContract.tokensPurchased(addr);
+    const claimed = await presaleContract.tokensClaimed(addr);
+    log(`Tokens purchased: ${purchased}\nTokens claimed: ${claimed}`);
+  } catch (err) { log(err); }
+}
+
+function log(msg) {
+  document.getElementById("log").textContent += "\n" + msg;
+}
+
+init();
+</script>
+
+</body>
+</html>
